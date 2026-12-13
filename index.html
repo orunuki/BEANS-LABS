@@ -86,12 +86,12 @@ button[data-fast-tap]:active:not(:disabled),button[data-fast-tap].tap-pressed:no
 .player-fields .harvest,.actions button{z-index:2}
 #hand .card,.plant-flight{pointer-events:none}
 
-/* Beans Lab: compact opponent scoreboard, without changing player field styles. */
+/* Beans Lab: compact side-by-side opponent gardens; no change to player fields. */
 #opponentsTitle{display:none}
-.opponents{grid-template-columns:minmax(0,1fr);gap:3px;flex-shrink:0}
+.opponents{grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;flex-shrink:0}
 .opponents .opponent-player{
-  height:25px;min-height:0;padding:2px 7px;overflow:hidden;
-  border:1px solid #93aa82;border-radius:15px;
+  height:50px;min-height:0;padding:4px 6px;overflow:hidden;
+  border:1px solid #93aa82;border-radius:10px;
   background:linear-gradient(180deg,#37543b,#203b2a 55%,#192f23);
   box-shadow:0 2px 4px #091a11aa,inset 0 0 0 1px #ced5a520;
   transition:border-color .18s ease,box-shadow .18s ease;
@@ -103,26 +103,26 @@ button[data-fast-tap]:active:not(:disabled),button[data-fast-tap].tap-pressed:no
 }
 .opponents .opponent-inner{
   height:100%;min-height:0;min-width:0;padding:0;border:0;border-radius:0;background:none;
-  display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,2.65fr) minmax(35px,.38fr);gap:5px;align-items:center;
+  display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:minmax(0,1fr) 18px;gap:3px 4px;align-items:center;
 }
 .opponents .opponent-name{
-  min-width:0;margin:0;padding-left:1px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;
+  grid-column:1;grid-row:1;min-width:0;margin:0;padding-left:1px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;
   font:bold clamp(11px,3.2vw,15px)/1 Georgia,serif;color:#f7e9c4;text-shadow:0 1px 2px #132417;
 }
-.opponents .fields{min-width:0;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
+.opponents .fields{grid-column:1/-1;grid-row:2;min-width:0;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px}
 .opponents .opponent-field{
-  min-height:0;height:17px;min-width:0;overflow:hidden;display:flex;align-items:center;justify-content:center;
+  min-height:0;height:18px;min-width:0;overflow:hidden;display:flex;align-items:center;justify-content:center;
   padding:0 2px;border:1px solid #a88b54;border-radius:6px;
   background:linear-gradient(#816043,#513728);box-shadow:inset 0 1px 2px #d7b58430;
 }
 .opponents .opponent-field-content{
   display:block;width:100%;min-height:0;overflow:hidden;text-align:center;
-  font:bold clamp(9px,2.6vw,12px)/1 Georgia,serif;white-space:nowrap;text-overflow:ellipsis;
+  font:bold clamp(8px,2.45vw,11px)/1 Georgia,serif;white-space:nowrap;text-overflow:ellipsis;
 }
 .opponents .opponent-field-content span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.opponents .opponent-field-content .empty{font:italic bold clamp(9px,2.6vw,12px)/1 Georgia,serif;color:#d6c2a0}
+.opponents .opponent-field-content .empty{font:italic bold clamp(8px,2.45vw,11px)/1 Georgia,serif;color:#d6c2a0}
 .opponents .score{
-  display:flex;align-items:center;justify-content:flex-end;gap:3px;min-width:0;
+  grid-column:2;grid-row:1;display:flex;align-items:center;justify-content:flex-end;gap:3px;min-width:0;
   font:bold clamp(11px,3vw,15px)/1 Georgia,serif;font-variant-numeric:tabular-nums;color:#ffe09a;
 }
 .opponents .score .coin{width:14px;height:14px;font-size:9px;flex-shrink:0}
@@ -133,16 +133,18 @@ button[data-fast-tap]:active:not(:disabled),button[data-fast-tap].tap-pressed:no
 @keyframes opponentHarvestFlash{0%{background-color:#edbd66;box-shadow:inset 0 0 8px #ffe7a2;filter:brightness(1.5)}100%{background-color:transparent;filter:none}}
 @keyframes opponentCoinPop{0%{transform:scale(.85);color:#fff4c1}40%{transform:scale(1.18);filter:brightness(1.35)}100%{transform:scale(1);filter:none}}
 @media(max-height:700px){
-  .opponents{gap:2px}
-  .opponents .opponent-player{height:21px;padding:1px 5px}
-  .opponents .opponent-inner{gap:4px}
+  .opponents{gap:3px}
+  .opponents .opponent-player{height:42px;padding:3px 5px}
+  .opponents .opponent-inner{grid-template-rows:minmax(0,1fr) 15px;gap:2px 3px}
   .opponents .opponent-field{height:15px}
   .opponents .score .coin{width:12px;height:12px;font-size:8px}
 }
 @media(max-width:340px){
-  .opponents .opponent-inner{grid-template-columns:minmax(0,.85fr) minmax(0,2.7fr) 32px;gap:3px}
-  .opponents .opponent-player{padding-left:5px;padding-right:5px}
-  .opponents .fields{gap:3px}
+  .opponents .opponent-inner{column-gap:3px}
+  .opponents .opponent-player{padding-left:4px;padding-right:4px}
+  .opponents .fields{gap:2px}
+  .opponents .opponent-field{padding:0 1px}
+  .opponents .opponent-field-content,.opponents .opponent-field-content .empty{font-size:8px}
 }
 @media(prefers-reduced-motion:reduce){
   .opponents .opponent-player{transition:none}
