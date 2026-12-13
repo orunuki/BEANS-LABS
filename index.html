@@ -726,10 +726,9 @@ function beanMarkup(bean,cls=""){
 function beanArtLoaded(img){
   const src=img.getAttribute("src");
   const reveal=()=>{if(img.getAttribute("src")===src&&img.naturalWidth>0)img.parentElement?.classList.add("art-ready")};
-  try{
-    if(typeof img.decode==="function"){img.decode().then(reveal,reveal);return}
-  }catch(_){}
+  // Don't wait on a decode promise that a suspended browser may never settle.
   reveal();
+  try{img.decode?.().then(reveal,reveal)}catch(_){}
 }
 function beanArtFailed(img){
   img.parentElement?.classList.remove("art-ready");
@@ -1038,6 +1037,69 @@ function resumeSolo(){
  else {k();O(d+", game resumed. "+(planted?"Plant a second bean, trade, or end your turn.":"Your turn!"))}
  }catch(err){e("saveVersion").textContent="Autosave v2 · Restore failed";e("splashScreen").hidden=false;e("nameOverlay").hidden=false;console.warn(err)}
 }
+/* Recover the display after Chrome/iOS suspends the page.
+   Only rebuild visuals; never draw cards, restart a turn or change game state. */
+let beanResumeNeeded=false,beanWakeTime=0,beanBlurTime=0,beanWakeEpoch=0;
+function recoverBeanDisplay(){
+  if(document.hidden||(!beanResumeNeeded&&Date.now()-beanWakeTime<700))return;
+  beanResumeNeeded=false;beanWakeTime=Date.now();
+  if(!e("splashScreen").hidden||!r||!Array.isArray(f)||h.length!==2)return;
+  const epoch=++beanWakeEpoch;
+  clearPlantFlights();
+  document.querySelectorAll(".plant-arriving").forEach(node=>node.classList.remove("plant-arriving"));
+  // Stale object URLs and decoded image surfaces can fail after backgrounding.
+  // Make fresh local URLs from the original, embedded images.
+  const previousURLs=[...beanLocalURLs.values()].filter(src=>src.startsWith("blob:"));
+  beanWarmImages.clear();beanLocalURLs.clear();
+  const completeDeal=handDealPending&&openingMenusClosed();
+  if(completeDeal){
+    openingDealEpoch++;openingDealScheduled=false;handDealPending=false;
+  }
+  if(!handDealPending){handRenderKey=null;Y()}
+  for(let i=1;i<=2;i++)delete e("field"+i).dataset.fieldKey;
+  if(completeDeal)k();else R();
+  // Refresh any trade previews too, without closing them or changing selections.
+  document.querySelectorAll("img[data-local-bean]").forEach(img=>{
+    const bean=img.dataset.localBean;
+    if(!n[bean])return;
+    const src=beanArtSource(bean);
+    if(img.getAttribute("src")!==src){
+      img.parentElement?.classList.remove("art-ready");
+      delete img.dataset.embeddedRetry;
+      img.src=src;
+    }
+    if(img.complete){if(img.naturalWidth>0)beanArtLoaded(img);else beanArtFailed(img)}
+  });
+  for(const src of previousURLs)try{URL.revokeObjectURL(src)}catch(_){}
+  // A bounded second pass handles delayed image loading after wake.
+  const verify=retry=>{
+    if(document.hidden||epoch!==beanWakeEpoch)return;
+    document.querySelectorAll("img[data-local-bean]").forEach(img=>{
+      if(img.complete&&img.naturalWidth>0)beanArtLoaded(img);
+      else{
+        img.parentElement?.classList.remove("art-ready");
+        if(retry)beanArtFailed(img);
+      }
+    });
+  };
+  setTimeout(()=>verify(false),350);
+  setTimeout(()=>verify(true),1200);
+}
+function markBeanSuspended(){beanResumeNeeded=true;beanWakeEpoch++}
+document.addEventListener("visibilitychange",()=>{
+  if(document.hidden)markBeanSuspended();
+  else recoverBeanDisplay();
+});
+window.addEventListener("pagehide",markBeanSuspended);
+window.addEventListener("pageshow",event=>{if(event.persisted||beanResumeNeeded)recoverBeanDisplay()});
+window.addEventListener("blur",()=>{beanBlurTime=Date.now()});
+window.addEventListener("focus",()=>{
+  if(beanResumeNeeded||(beanBlurTime&&Date.now()-beanBlurTime>1500))recoverBeanDisplay();
+  beanBlurTime=0;
+});
+document.addEventListener("freeze",markBeanSuspended);
+document.addEventListener("resume",()=>{if(beanResumeNeeded)recoverBeanDisplay()});
+
 window.addEventListener("pagehide",saveSolo);
 document.addEventListener("visibilitychange",()=>{if(document.hidden)saveSolo()});
 resumeSolo();
