@@ -483,7 +483,7 @@ button[data-fast-tap]:active:not(:disabled),button[data-fast-tap].tap-pressed:no
     pending.push({args,queued:now});
     unlock();
   };
-  const init=()=>{started=true;unlock()};
+  const init=()=>{started=true;if(!navigator.userActivation||navigator.userActivation.isActive)unlock()};
   // Rebuild the audio engine after backgrounding: iOS can report running while silent.
   const resetAudio=()=>{
     stopAll();unlocking=false;
@@ -794,6 +794,7 @@ function resumeSolo(){
  y++;selectPlayerCount(playerCount);applySeatLayout(playerCount);
  e("playerNameInput").value=d;
  e("splashScreen").hidden=true;
+ t.init(); // Arm audio after autosave restoration; the next real tap unlocks it.
  submitPlayerName();
  warmBeanArt(f);Y();soloOpponents().forEach(x=>F(x.player,x.id));
  if(p)j(soloIndex);
