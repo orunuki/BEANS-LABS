@@ -464,7 +464,7 @@ button[data-fast-tap]:active:not(:disabled),button[data-fast-tap].tap-pressed:no
     for(const note of notes)if(now-note.queued<2000&&note.queued>=mutedAt)playNote(note.args);
   };
   const unlock=()=>{
-    if(!started||muted||document.hidden)return;
+    if(muted||document.hidden)return;
     try{
       const Context=window.AudioContext||window.webkitAudioContext;
       if(!Context)return;
@@ -479,7 +479,7 @@ button[data-fast-tap]:active:not(:disabled),button[data-fast-tap].tap-pressed:no
       }
       if(audio.state==="running"){unlocking=false;flush();return}
       // Safari may require a buffer source to start inside the same user gesture.
-      if(!unlocking){
+      if(!unlocking||navigator.userActivation?.isActive){
         unlocking=true;
         try{
           const source=audio.createBufferSource();
@@ -497,7 +497,8 @@ button[data-fast-tap]:active:not(:disabled),button[data-fast-tap].tap-pressed:no
     }catch(_){unlocking=false}
   };
   const note=(hz,duration,type="sine",volume=.09,delay=0)=>{
-    if(muted||!started||document.hidden)return;
+    if(muted||document.hidden)return;
+    started=true;
     const args=[hz,duration,type,volume,delay];
     if(audio?.state==="running"){flush();playNote(args);return}
     // Do not lose the first sound while the phone is unlocking audio.
@@ -507,16 +508,16 @@ button[data-fast-tap]:active:not(:disabled),button[data-fast-tap].tap-pressed:no
     unlock();
   };
   const init=()=>{started=true;unlock()};
+  const resetAudio=()=>{stopAll();unlocking=false;const old=audio;audio=null;if(old){old.onstatechange=null;try{old.close()?.catch(()=>{})}catch(_){}}};
   // Pointer-up/touch-end/click are activation events on iPhone and iPad.
   for(const event of ["pointerup","touchend","click","keydown"]){
-    document.addEventListener(event,()=>{if(started&&!muted)unlock()},true);
+    document.addEventListener(event,()=>{if(!muted){started=true;unlock()}},true);
   }
   document.addEventListener("visibilitychange",()=>{
-    if(document.hidden){stopAll();unlocking=false}
-    else if(started&&!muted)unlock();
+    if(document.hidden)resetAudio();
   });
-  window.addEventListener("pagehide",()=>{stopAll();unlocking=false});
-  window.addEventListener("pageshow",()=>{if(started&&!muted)unlock()});
+  window.addEventListener("pagehide",resetAudio);
+  window.addEventListener("pageshow",event=>{if(event.persisted)resetAudio()});
   return {
     init,
     plant:()=>{note(260,.12,"sine",.12);note(390,.18,"triangle",.09,.07)},
