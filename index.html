@@ -456,7 +456,7 @@ button[data-fast-tap]:active:not(:disabled),button[data-fast-tap].tap-pressed:no
       }
       if(audio.state==="running"){unlocking=false;flush();return}
       // Safari may require a buffer source to start inside the same user gesture.
-      if(!unlocking){
+      {
         unlocking=true;
         try{
           const source=audio.createBufferSource();
@@ -484,16 +484,22 @@ button[data-fast-tap]:active:not(:disabled),button[data-fast-tap].tap-pressed:no
     unlock();
   };
   const init=()=>{started=true;unlock()};
-  // Pointer-up/touch-end/click are activation events on iPhone and iPad.
-  for(const event of ["pointerup","touchend","click","keydown"]){
+  // Rebuild the audio engine after backgrounding: iOS can report running while silent.
+  const resetAudio=()=>{
+    stopAll();unlocking=false;
+    const old=audio;audio=null;
+    if(old){old.onstatechange=null;try{old.close()?.catch(()=>{})}catch(_){}}
+  };
+  for(const event of ["pointerdown","pointerup","touchend","click","keydown"]){
     document.addEventListener(event,()=>{if(started&&!muted)unlock()},true);
   }
   document.addEventListener("visibilitychange",()=>{
-    if(document.hidden){stopAll();unlocking=false}
-    else if(started&&!muted)unlock();
+    if(document.hidden)resetAudio();
+    // Wait for a real gesture to recreate the context after returning.
   });
-  window.addEventListener("pagehide",()=>{stopAll();unlocking=false});
-  window.addEventListener("pageshow",()=>{if(started&&!muted)unlock()});
+  window.addEventListener("pagehide",resetAudio);
+  window.addEventListener("pageshow",event=>{if(event.persisted)resetAudio()});
+  document.addEventListener("freeze",resetAudio);
   return {
     init,
     plant:()=>{note(260,.12,"sine",.12);note(390,.18,"triangle",.09,.07)},
