@@ -825,16 +825,16 @@ const requestOnlinePlant=()=>{
 // If interrupted during an opponent action, replay from its checkpoint.
 let soloIndex=0, restoringSolo=false;
 const soloKey="beans:solo:v2:"+location.pathname;
-function forgetSolo(){try{sessionStorage.removeItem(soloKey)}catch(_){}}
+function forgetSolo(){try{localStorage.removeItem(soloKey)}catch(_){}}
 function saveSolo(checkpoint=false){
  if(restoringSolo||mpActive||mpMode||!openingMenusClosed()||!r)return;
  if(b){forgetSolo();return}
  if(p&&!checkpoint)return;
- try{sessionStorage.setItem(soloKey,JSON.stringify({r,o,robin,morgan,d,c,s,f,h,u,p,g,planted,playerCount,soloIndex}))}catch(_){}
+ try{localStorage.setItem(soloKey,JSON.stringify({r,o,robin,morgan,d,c,s,f,h,u,p,g,planted,playerCount,soloIndex}))}catch(_){}
 }
 function restoreSolo(){
  try{
- const raw=sessionStorage.getItem(soloKey);if(!raw)return;
+ const raw=localStorage.getItem(soloKey);if(!raw)return;
  const state=JSON.parse(raw);
  if(![3,5].includes(state.playerCount)||!Array.isArray(state.f)||!Array.isArray(state.h)||state.h.length!==2||!Array.isArray(state.c)||!Array.isArray(state.s)||!state.r||!state.o||typeof state.d!=="string")throw Error("Invalid save");
  restoringSolo=true;
