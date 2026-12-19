@@ -534,11 +534,12 @@ html.beans-backgrounded #hand .card.deal-in,html.beans-backgrounded #hand .card.
     pending.push({args,queued:now});
     unlock();
   };
-  const init=()=>{started=true;if(rebuild&&!muted){resetAudio();rebuild=false}unlock()};
+  const init=()=>{started=true};
   // Rebuild only inside a genuine activation, not a lifecycle callback.
   const resetAudio=()=>{stopAll();unlocking=false;const old=audio;audio=null;lastClock=-1;if(old){old.onstatechange=null;try{old.close().catch(()=>{})}catch(_){}}};
-  const markRebuild=()=>{if(!document.hidden)return;rebuild=true;stopAll()};
+  const markRebuild=()=>{if(document.hidden){rebuild=true;stopAll()}};
   const pageHidden=()=>{rebuild=true;stopAll()};
+  const pageShown=event=>{if(event.persisted)pageHidden()};
   const gesture=event=>{
     if(!event.isTrusted||document.hidden||(!started&&!event.target.closest?.("button")))return;
     started=true;
@@ -547,17 +548,19 @@ html.beans-backgrounded #hand .card.deal-in,html.beans-backgrounded #hand .card.
     if(now-lastGesture<80&&!rebuild&&audio?.state==="running")return;
     lastGesture=now;
     const stalled=audio&&audio.state==="running"&&lastClock===audio.currentTime&&now-lastClockAt>500;
-    if(rebuild||stalled||audio?.state==="interrupted"){
+    if(rebuild||stalled||audio?.state==="interrupted"||audio?.state==="closed"){
       resetAudio();rebuild=false;
     }
     unlock();
-    if(audio){lastClock=audio.currentTime;lastClockAt=now}
+    if(audio&&lastClock!==audio.currentTime){lastClock=audio.currentTime;lastClockAt=now}
   };
   for(const event of ["pointerup","touchend","click","keydown"]){
     document.addEventListener(event,gesture,true);
   }
   document.addEventListener("visibilitychange",markRebuild);
   window.addEventListener("pagehide",pageHidden);
+  window.addEventListener("pageshow",pageShown);
+  window.addEventListener("blur",pageHidden);
   return {
     init,
     isMuted:()=>muted,
@@ -569,7 +572,7 @@ html.beans-backgrounded #hand .card.deal-in,html.beans-backgrounded #hand .card.
     shuffle:()=>{for(let j=0;j<6;j++)note(180+240*Math.random(),.065,"triangle",.035,.075*j);note(520,.08,"triangle",.06,.48)},
     playClick:()=>note(660,.05,"square",.035),
     click:()=>note(660,.05,"square",.035),
-    toggle:()=>{muted=!muted;try{sessionStorage.setItem("beans:mute:"+location.pathname,muted?"1":"0")}catch(_){}if(muted){mutedAt=Date.now();stopAll()}else{init();note(660,.07,"triangle",.065)}return muted}
+    toggle:()=>{muted=!muted;try{sessionStorage.setItem("beans:mute:"+location.pathname,muted?"1":"0")}catch(_){}if(muted){mutedAt=Date.now();stopAll()}else{started=true;resetAudio();rebuild=false;unlock();note(660,.07,"triangle",.065)}return muted}
   };
 })(),toggleSound=()=>{e("soundToggle").textContent=t.toggle()?"🔇":"🔊"};
 document.addEventListener("click",event=>{
