@@ -462,7 +462,7 @@ html.beans-backgrounded #hand .card.deal-in,html.beans-backgrounded #hand .card.
   if(splash.hidden)scheduleScene();
 })()}catch(err){console.warn("Beans background unavailable.",err)};try{(()=>{const t=e("catCanvas"),n=t.getContext("2d");if(!n)return;t.width=180,t.height=125,n.scale(2,2);const a=(e,t,a,l,i,r=0)=>{n.beginPath(),n.ellipse(e,t,a,l,r,0,2*Math.PI),n.fillStyle=i,n.fill()},l=(e,t)=>{n.beginPath(),n.moveTo(...e[0]),e.slice(1).forEach(e=>n.lineTo(...e)),n.closePath(),n.fillStyle=t,n.fill()};a(48,54,30,6,"#09180c66"),n.save(),n.beginPath(),n.moveTo(33,47.5),n.bezierCurveTo(-9,49.5,-2,8,19,19),n.bezierCurveTo(23,22,19,28,15,25),n.bezierCurveTo(5,18,1,43,33,40.5),n.closePath(),n.fillStyle="#000000",n.fill(),n.restore(),a(39,42,22,14,"#202825",-.1),a(52,49,13,6,"#121a16");let i=n.createLinearGradient(40,7,63,36);i.addColorStop(0,"#414c45"),i.addColorStop(1,"#101814"),a(60,23,15,15,i),l([[47,16],[46,1],[57,10]],"#202825"),l([[65,10],[77,1],[73,23]],"#202825"),l([[49,11],[49,5],[54,12]],"#98736c"),l([[68,12],[74,5],[71,14]],"#98736c"),a(54,22,3.7,2.8,"#a9d96b"),a(66,22,3.7,2.8,"#a9d96b"),a(54,22,1,2.5,"#151b14"),a(66,22,1,2.5,"#151b14"),a(60,28,2,1.3,"#b98a83"),n.strokeStyle="#7f8b80",n.lineWidth=.5,n.beginPath(),n.moveTo(54,30),n.lineTo(40,27),n.moveTo(54,32),n.lineTo(40,34),n.moveTo(66,30),n.lineTo(80,27),n.moveTo(66,32),n.lineTo(80,34),n.stroke()})()}catch(err){console.warn("Kohaku canvas unavailable.",err)};const t=(()=>{
   // Mobile-safe Web Audio: unlock from a real tap and resume after interruptions.
-  let audio=null,muted=false,started=false,mutedAt=0,unlocking=false;
+  let audio=null,muted=false,started=false,mutedAt=0,unlocking=false,rebuild=true,lastGesture=0,lastClock=-1,lastClockAt=0;
   try{muted=sessionStorage.getItem("beans:mute:"+location.pathname)==="1"}catch(_){}
   const active=new Set(),pending=[];
   const stopAll=()=>{
@@ -491,11 +491,12 @@ html.beans-backgrounded #hand .card.deal-in,html.beans-backgrounded #hand .card.
     for(const note of notes)if(now-note.queued<2000&&note.queued>=mutedAt)playNote(note.args);
   };
   const unlock=()=>{
-    if(!started||muted||document.hidden)return;
+    if(!started||muted||document.hidden||rebuild)return;
     try{
       const Context=window.AudioContext||window.webkitAudioContext;
       if(!Context)return;
       if(!audio||audio.state==="closed"){
+        if(navigator.audioSession){try{navigator.audioSession.type="ambient"}catch(_){}}
         audio=new Context();
         const context=audio;
         context.onstatechange=()=>{
@@ -524,7 +525,7 @@ html.beans-backgrounded #hand .card.deal-in,html.beans-backgrounded #hand .card.
     }catch(_){unlocking=false}
   };
   const note=(hz,duration,type="sine",volume=.09,delay=0)=>{
-    if(muted||!started||document.hidden)return;
+    if(muted||!started||document.hidden||rebuild)return;
     const args=[hz,duration,type,volume,delay];
     if(audio?.state==="running"){flush();playNote(args);return}
     // Do not lose the first sound while the phone is unlocking audio.
@@ -533,14 +534,32 @@ html.beans-backgrounded #hand .card.deal-in,html.beans-backgrounded #hand .card.
     pending.push({args,queued:now});
     unlock();
   };
-  const init=()=>{started=true;unlock()};
-  // Pointer-up/touch-end/click are activation events on iPhone and iPad.
+  const init=()=>{started=true;if(rebuild&&!muted){resetAudio();rebuild=false}unlock()};
+  // Rebuild only inside a genuine activation, not a lifecycle callback.
+  const resetAudio=()=>{stopAll();unlocking=false;const old=audio;audio=null;lastClock=-1;if(old){old.onstatechange=null;try{old.close().catch(()=>{})}catch(_){}}};
+  const markRebuild=()=>{rebuild=true;stopAll()};
+  const gesture=event=>{
+    if(!event.isTrusted||document.hidden||(!started&&!event.target.closest?.("button")))return;
+    started=true;
+    if(muted)return;
+    const now=performance.now();
+    if(now-lastGesture<80&&!rebuild)return;
+    lastGesture=now;
+    const stalled=audio&&audio.state==="running"&&lastClock===audio.currentTime&&now-lastClockAt>300;
+    if(rebuild||stalled||audio?.state==="interrupted"){
+      resetAudio();rebuild=false;
+    }
+    unlock();
+    if(audio){lastClock=audio.currentTime;lastClockAt=now}
+  };
   for(const event of ["pointerup","touchend","click","keydown"]){
-    document.addEventListener(event,event=>{if(event.target.closest?.("button")||started){started=true;if(!muted)unlock()}},true);
+    document.addEventListener(event,gesture,true);
   }
-  const resetAudio=()=>{stopAll();unlocking=false;const old=audio;audio=null;if(old){old.onstatechange=null;try{old.close().catch(()=>{})}catch(_){}}};
-  document.addEventListener("visibilitychange",()=>{if(document.hidden)resetAudio()});
-  window.addEventListener("pagehide",resetAudio);
+  document.addEventListener("visibilitychange",markRebuild);
+  window.addEventListener("pagehide",markRebuild);
+  window.addEventListener("pageshow",markRebuild);
+  window.addEventListener("blur",markRebuild);
+  window.addEventListener("focus",markRebuild);
   return {
     init,
     isMuted:()=>muted,
